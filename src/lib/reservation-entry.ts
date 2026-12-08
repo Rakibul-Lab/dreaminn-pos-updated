@@ -1006,6 +1006,15 @@ export async function createReservationEntry(input: {
 
   const advance = paymentLines.reduce((sum, row) => sum + row.amount, 0)
 
+  // A FIXED discount is per night, so the stay length has to come along. Left
+  // out, this defaulted to one night while conversion used the real count, and
+  // the entry total disagreed with the rooms it produced on any longer stay.
+  const msPerDay = 24 * 60 * 60 * 1000
+  const stayNights = Math.max(
+    1,
+    Math.round((checkOutDate.getTime() - checkInDate.getTime()) / msPerDay)
+  )
+
   const { totalWithVat, dueAmount } = computeRoomBookingTotals(
     totalRoomCharge,
     advance,
@@ -1014,6 +1023,7 @@ export async function createReservationEntry(input: {
       discountEnabled: applyDiscount,
       discountType: resolvedDiscountType,
       discountValue: resolvedDiscountValue,
+      nights: stayNights,
     }
   )
 
@@ -1133,6 +1143,99 @@ export async function cancelReservationEntry(id: string) {
     where: { id },
     data: { status: 'CANCELLED' },
     include: entryInclude,
+  })
+}
+
+/**
+ * Take a further advance against a reservation that has not been converted yet.
+ *
+ * Creation was the only point an entry could be paid, so a guest topping up
+ * before arrival had nowhere to go: the money had to wait for a room to exist
+ * and then land on that room's folio, where the reservation confirmation never
+ * shows it. This records it against the entry itself, the same way the first
+ * advance is recorded.
+ */
+export async function addReservationEntryAdvance(input: {
+  entryId: string
+  amount: number
+  method: string
+  receivedBy: string
+  reference?: string | null
+  accountLastFour?: string | null
+  notes?: string | null
+}) {
+  const amount = Math.round((Number(input.amount) || 0) * 100) / 100
+  if (!(amount > 0)) throw new Error('Advance amount must be greater than zero')
+
+  const method = parseReservationPaymentMethod(input.method)
+  if (isNonePaymentMethod(method)) throw new Error('Select a payment method')
+
+  const entry = await db.reservationEntry.findUnique({
+    where: { id: input.entryId },
+    include: { companyLedgerBill: true },
+  })
+  if (!entry) throw new Error('Reservation entry not found')
+  if (entry.status === 'CANCELLED') {
+    throw new Error('Cannot take an advance on a cancelled reservation')
+  }
+  if (entry.status === 'FULFILLED') {
+    throw new Error(
+      'This reservation is fully converted to rooms. Add the payment on the room folio instead.'
+    )
+  }
+
+  // Keeping advance + due equal to the total is what lets the confirmation
+  // document and the ledger agree, so an overpayment is refused rather than
+  // silently clamped.
+  if (amount - entry.dueAmount > 0.009) {
+    throw new Error(
+      `Advance (${amount.toFixed(2)} BDT) exceeds the remaining due on this reservation (${entry.dueAmount.toFixed(2)} BDT)`
+    )
+  }
+
+  const businessDate = await readCurrentBusinessDateString()
+
+  return db.$transaction(async (tx) => {
+    await tx.payment.create({
+      data: {
+        amount,
+        method,
+        paymentType: 'ADVANCE',
+        reservationEntryId: entry.id,
+        receivedBy: input.receivedBy,
+        businessDate,
+        reference: input.reference?.trim() || null,
+        accountLastFour: input.accountLastFour?.trim() || null,
+        notes: input.notes?.trim() || 'Advance payment on reservation entry',
+      },
+    })
+
+    if (entry.companyLedgerBill) {
+      const bill = entry.companyLedgerBill
+      await tx.companyLedgerBill.update({
+        where: { id: bill.id },
+        data: {
+          paidAmount: { increment: amount },
+          dueAmount: Math.max(0, bill.dueAmount - amount),
+        },
+      })
+      await tx.companyLedger.update({
+        where: { id: bill.companyLedgerId },
+        data: {
+          totalPaid: { increment: amount },
+          dueAmount: { decrement: Math.min(amount, bill.dueAmount) },
+        },
+      })
+    }
+
+    return tx.reservationEntry.update({
+      where: { id: entry.id },
+      data: {
+        advancePayment: { increment: amount },
+        dueAmount: Math.max(0, entry.dueAmount - amount),
+      },
+      include: entryInclude,
+    })
   })
 }
 

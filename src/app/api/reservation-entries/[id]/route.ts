@@ -4,6 +4,7 @@ import { successResponse, errorResponse, logActivity } from '@/lib/api-utils'
 import { RoleType } from '@prisma/client'
 import { db } from '@/lib/db'
 import {
+  addReservationEntryAdvance,
   cancelReservationEntry,
   mapReservationEntryToListRow,
 } from '@/lib/reservation-entry'
@@ -37,6 +38,35 @@ export async function POST(request: NextRequest, context: RouteContext) {
         'CANCEL_RESERVATION_ENTRY',
         'hotel',
         `Cancelled reservation entry ${id}`
+      )
+
+      return successResponse(mapReservationEntryToListRow(entry))
+    }
+
+    if (action === 'add-advance') {
+      const payload = body as {
+        amount?: number
+        method?: string
+        reference?: string | null
+        accountLastFour?: string | null
+        notes?: string | null
+      }
+
+      const entry = await addReservationEntryAdvance({
+        entryId: id,
+        amount: Number(payload.amount),
+        method: String(payload.method ?? ''),
+        reference: payload.reference ?? null,
+        accountLastFour: payload.accountLastFour ?? null,
+        notes: payload.notes ?? null,
+        receivedBy: authResult.id,
+      })
+
+      await logActivity(
+        authResult.id,
+        'ADD_RESERVATION_ENTRY_ADVANCE',
+        'hotel',
+        JSON.stringify({ entryId: id, amount: Number(payload.amount), method: payload.method })
       )
 
       return successResponse(mapReservationEntryToListRow(entry))

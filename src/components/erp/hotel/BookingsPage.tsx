@@ -63,6 +63,7 @@ import { formatBookingListDiscount } from '@/lib/booking-discount';
 import { resolveBookingRegistrationNumber } from '@/lib/booking-registration';
 import { ReservationEntryConvertDialog } from './ReservationEntryConvertDialog';
 import { ReservationEntryDetailsDialog } from './ReservationEntryDetailsDialog';
+import { ReservationEntryAddAdvanceDialog } from './ReservationEntryAddAdvanceDialog';
 
 interface Booking {
   id: string;
@@ -356,6 +357,8 @@ export function BookingsPage() {
   const [restaurantBillBookingId, setRestaurantBillBookingId] = useState<string | null>(null);
   const [restaurantBillDialogOpen, setRestaurantBillDialogOpen] = useState(false);
   const [convertEntryId, setConvertEntryId] = useState<string | null>(null);
+  const [advanceEntryId, setAdvanceEntryId] = useState<string | null>(null);
+  const [advanceDialogOpen, setAdvanceDialogOpen] = useState(false);
   const [convertDialogOpen, setConvertDialogOpen] = useState(false);
   const [detailsEntryId, setDetailsEntryId] = useState<string | null>(null);
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
@@ -925,6 +928,20 @@ export function BookingsPage() {
                           >
                             <FileText className="w-3 h-3" />
                           </Button>
+                          {can('action.bookings.pay') && item.entryStatus !== 'FULFILLED' ? (
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7 shrink-0 border-emerald-500 text-emerald-700 hover:bg-emerald-50"
+                              title="Add advance"
+                              onClick={() => {
+                                setAdvanceEntryId(item.id);
+                                setAdvanceDialogOpen(true);
+                              }}
+                            >
+                              <CreditCard className="w-3 h-3" />
+                            </Button>
+                          ) : null}
                           {(item.unfulfilledRooms ?? item.totalRooms) > 0 ? (
                             <Button
                               variant="outline"
@@ -1471,6 +1488,15 @@ export function BookingsPage() {
         onOpenChange={(open) => {
           setDetailsDialogOpen(open);
           if (!open) setDetailsEntryId(null);
+        }}
+      />
+
+      <ReservationEntryAddAdvanceDialog
+        entryId={advanceEntryId}
+        open={advanceDialogOpen}
+        onOpenChange={(open) => {
+          setAdvanceDialogOpen(open);
+          if (!open) setAdvanceEntryId(null);
         }}
       />
 

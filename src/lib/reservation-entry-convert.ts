@@ -11,9 +11,11 @@ import {
 } from '@/lib/company-ledger-billing'
 import { readCurrentBusinessDateString } from '@/lib/business-date'
 import { isArrivalOnOrBeforeBusinessDate } from '@/lib/room-effective-status'
+import { computeHotelDiscountAmount } from '@/lib/booking-discount'
 import {
   assertRoomAvailableForBooking,
   buildReservationEntryOverlapWhere,
+  computeReservationEntryRoomCharge,
   countLineSlots,
   countUnfulfilledSlots,
   entryInclude,
@@ -395,6 +397,40 @@ export async function convertReservationEntry(input: {
   })
   const originalRoomCharge = slotCharges.reduce((sum, charge) => sum + charge, 0)
 
+  // The discount belongs to the entry as a whole, so it must be shared out over
+  // the rooms rather than re-applied to each one. A FIXED cut handed to every
+  // room unchanged is worth (rooms x value), which on a multi-room entry hands
+  // the rooms away for free. Resolve the entry-level amount once, turn it into
+  // the share of the room charge it represents, and give each room that share.
+  //
+  // The base spans every slot on the entry, converted or not, so the share
+  // stays identical across partial conversions.
+  const entryRoomChargeBase = await computeReservationEntryRoomCharge(
+    entry.checkIn,
+    entry.checkOut,
+    entry.lines.map((line) => ({
+      roomTypeId: line.roomTypeId,
+      roomId: line.roomId,
+      quantity: line.quantity,
+    }))
+  )
+
+  const entryDiscountAmount = computeHotelDiscountAmount(
+    entryRoomChargeBase,
+    applyDiscount,
+    resolvedDiscountType,
+    resolvedDiscountValue,
+    nights
+  )
+
+  // Carried as a percentage so it stays exact for any room charge and any
+  // number of nights. Kept unrounded: rounding here would make the rooms stop
+  // adding up to the entry total.
+  const slotDiscountPercent =
+    applyDiscount && entryRoomChargeBase > 0
+      ? Math.min(100, (entryDiscountAmount / entryRoomChargeBase) * 100)
+      : 0
+
   const defaultAdvanceShares = planned.map((slot, index) => {
     const totalRoomCharge = slotCharges[index]!
     const shareRatio =
@@ -444,9 +480,8 @@ export async function convertReservationEntry(input: {
       { vatApplied: false, vatPercent: 15 },
       {
         discountEnabled: applyDiscount,
-        discountType: resolvedDiscountType,
-        discountValue: resolvedDiscountValue,
-        nights,
+        discountType: 'PERCENTAGE',
+        discountValue: slotDiscountPercent,
       }
     )
 
@@ -513,8 +548,8 @@ export async function convertReservationEntry(input: {
           ? false
           : entry.nidPhysicallyReceived === true,
         discountEnabled: applyDiscount,
-        discountType: applyDiscount ? resolvedDiscountType : null,
-        discountValue: applyDiscount ? resolvedDiscountValue : 0,
+        discountType: applyDiscount ? 'PERCENTAGE' : null,
+        discountValue: applyDiscount ? slotDiscountPercent : 0,
         notes: buildConvertedBookingNotes({
           notes: entry.notes,
         }),

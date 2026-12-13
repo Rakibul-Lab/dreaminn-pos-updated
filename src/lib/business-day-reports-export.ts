@@ -376,11 +376,12 @@ async function writeDailySalesExcel(
   const dateLabel = formatPaperDate(meta.businessDate, meta.businessDateDisplay)
 
   sheet.getColumn(1).width = 10
-  sheet.getColumn(2).width = 12
-  sheet.getColumn(3).width = 16
-  for (let c = 4; c <= 9; c++) sheet.getColumn(c).width = 12
-  sheet.getColumn(8).width = 16
+  sheet.getColumn(2).width = 24
+  sheet.getColumn(3).width = 12
+  sheet.getColumn(4).width = 16
+  for (let c = 5; c <= 10; c++) sheet.getColumn(c).width = 12
   sheet.getColumn(9).width = 16
+  sheet.getColumn(10).width = 16
 
   let row = 1
   sheet.getCell(row, 1).value = `Date: ${dateLabel}`
@@ -433,7 +434,7 @@ async function writeDailySalesExcel(
       values.forEach((value, index) => {
         const cell = sheet.getCell(row, index + 1)
         cell.value = value
-        cell.alignment = { horizontal: index >= 2 ? 'right' : 'center' }
+        cell.alignment = { horizontal: index >= 3 ? 'right' : 'center' }
         setExcelBorder(cell)
       })
       row += 1
@@ -449,16 +450,16 @@ async function writeDailySalesExcel(
     const cell = sheet.getCell(row, index + 1)
     cell.value = value
     cell.font = { bold: true }
-    if (index === 6 && totals.dueBill > 0) cell.font = { bold: true, color: EXCEL_RED }
-    if (index === 8 && summary.totalSale > 0) cell.font = { bold: true, color: EXCEL_BLUE }
-    cell.alignment = { horizontal: index >= 2 ? 'right' : 'left' }
+    if (index === 7 && totals.dueBill > 0) cell.font = { bold: true, color: EXCEL_RED }
+    if (index === 9 && summary.totalSale > 0) cell.font = { bold: true, color: EXCEL_BLUE }
+    cell.alignment = { horizontal: index >= 3 ? 'right' : 'left' }
     setExcelBorder(cell)
   })
   // Right-side totals block (like paper sheet)
   const grandTotal = summary.openingBalance + summary.totalSale
   const rightBlockStartRow = row + 1
-  const rightLabelCol = 8
-  const rightValueCol = 9
+  const rightLabelCol = 9
+  const rightValueCol = 10
   const rightBlock: Array<[string, number]> = [
     ['Opening balance', summary.openingBalance],
     ['Grand total', grandTotal],
@@ -566,7 +567,7 @@ async function writeDailySalesPdf(
   const summary = buildPaperSummary(data)
   const dateLabel = sanitizePdfDateText(formatPaperDate(meta.businessDate, meta.businessDateDisplay))
 
-  const mainColWidths = [14, 16, 22, 16, 14, 18, 18, 22, 24]
+  const mainColWidths = [12, 24, 15, 20, 15, 14, 16, 16, 22, 23]
   const mainTableWidth = mainColWidths.reduce((s, w) => s + w, 0)
   const mainStartX = marginX
 
@@ -624,7 +625,7 @@ async function writeDailySalesPdf(
     let x = mainStartX + 1
     values.forEach((text, i) => {
       const clipped = pdf.splitTextToSize(text, mainColWidths[i]! - 2)[0] ?? text
-      if (i >= 2) pdf.text(clipped, x + mainColWidths[i]! - 2, y, { align: 'right' })
+      if (i >= 3) pdf.text(clipped, x + mainColWidths[i]! - 2, y, { align: 'right' })
       else pdf.text(clipped, x, y)
       x += mainColWidths[i]!
     })
@@ -637,11 +638,11 @@ async function writeDailySalesPdf(
   const totalValues = paperTotalsToRow(totals, summary.totalSale)
   let x = mainStartX + 1
   totalValues.forEach((text, i) => {
-    if (i === 6 && totals.dueBill > 0) pdf.setTextColor(204, 0, 0)
-    else if (i === 8 && summary.totalSale > 0) pdf.setTextColor(0, 0, 204)
+    if (i === 7 && totals.dueBill > 0) pdf.setTextColor(204, 0, 0)
+    else if (i === 9 && summary.totalSale > 0) pdf.setTextColor(0, 0, 204)
     else pdf.setTextColor(0, 0, 0)
     const clipped = pdf.splitTextToSize(text, mainColWidths[i]! - 2)[0] ?? text
-    if (i >= 2) pdf.text(clipped, x + mainColWidths[i]! - 2, y, { align: 'right' })
+    if (i >= 3) pdf.text(clipped, x + mainColWidths[i]! - 2, y, { align: 'right' })
     else pdf.text(clipped, x, y)
     x += mainColWidths[i]!
   })

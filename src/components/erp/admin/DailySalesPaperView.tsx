@@ -55,7 +55,7 @@ export function DailySalesPaperView({ data }: DailySalesPaperViewProps) {
             <table className="w-full border-collapse text-xs mb-2">
               <tbody>
                 <tr className="border border-black">
-                  <td colSpan={8} className="border border-black px-2 py-1 font-semibold">
+                  <td colSpan={9} className="border border-black px-2 py-1 font-semibold">
                     Opening Balance(Cash)
                   </td>
                   <td className="border border-black px-2 py-1 text-right font-semibold">
@@ -85,7 +85,7 @@ export function DailySalesPaperView({ data }: DailySalesPaperViewProps) {
                           <td
                             key={cellIndex}
                             className={`border border-black px-1 py-1 ${
-                              cellIndex >= 2 ? 'text-right' : 'text-center'
+                              cellIndex >= 3 ? 'text-right' : 'text-center'
                             }`}
                           >
                             {cell}
@@ -96,7 +96,7 @@ export function DailySalesPaperView({ data }: DailySalesPaperViewProps) {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={9} className="border border-black px-2 py-4 text-center text-muted-foreground">
+                    <td colSpan={10} className="border border-black px-2 py-4 text-center text-muted-foreground">
                       No sales recorded for this business day
                     </td>
                   </tr>
@@ -106,11 +106,11 @@ export function DailySalesPaperView({ data }: DailySalesPaperViewProps) {
                     <td
                       key={index}
                       className={`border border-black px-1 py-1 ${
-                        index === 6
+                        index === 7
                           ? 'text-red-600 text-right'
-                          : index === 8
+                          : index === 9
                             ? 'text-blue-700 text-right'
-                            : index >= 2
+                            : index >= 3
                               ? 'text-right'
                               : 'text-left'
                       }`}

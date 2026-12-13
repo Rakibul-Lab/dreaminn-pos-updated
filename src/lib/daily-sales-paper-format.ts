@@ -2,6 +2,7 @@ import { format, parseISO } from 'date-fns'
 
 export const PAPER_SALES_HEADERS = [
   'Room No',
+  'Guest Name',
   'Reg. No.',
   'Others Service Sale',
   'Cash',
@@ -16,6 +17,7 @@ export const NOTE_DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1] as 
 
 export type PaperSalesLine = {
   roomNo: string
+  guestName: string
   regNo: string
   othersServiceSale: number | null
   cash: number | null
@@ -90,6 +92,7 @@ export function formatPaperAmountAlways(value: number, decimals = 2): string {
 
 export type PaperSalesInputLine = {
   room?: string | null
+  guestName?: string | null
   regNo?: string | null
   roomAmount?: number
   otherService?: number
@@ -219,6 +222,7 @@ export function buildPaperSalesLines(lines: PaperSalesInputLine[] | undefined): 
 
     return {
       roomNo: line.room ?? '',
+      guestName: line.guestName ?? '',
       regNo: line.regNo ?? '',
       othersServiceSale: null,
       cash: displayCash,
@@ -361,6 +365,7 @@ export function buildPaperSummary(data: PaperSalesInput): PaperSummary {
 export function paperLineToRow(line: PaperSalesLine): string[] {
   return [
     line.roomNo,
+    line.guestName,
     line.regNo,
     formatPaperAmount(line.othersServiceSale),
     formatPaperAmount(line.cash),
@@ -386,6 +391,7 @@ export function paperTotalsToRow(
       : (chargeSaleTotal ?? totals.totalInclVat)
   return [
     'Total Sale =',
+    '',
     '',
     formatPaperAmount(totals.othersServiceSale),
     formatPaperAmount(totals.cash),
